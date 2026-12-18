@@ -5,6 +5,7 @@ const connectDB = require('./config/db');
 if (!process.env.JWT_SECRET) { console.error('JWT_SECRET is missing; admin login cannot work without it.'); process.exit(1); }
 const app = express();
 const allowedOrigins = new Set((process.env.CLIENT_URL || '').split(',').map(origin => origin.trim()).filter(Boolean));
+console.log('Allowed CORS origins:', [...allowedOrigins]);
 if (process.env.NODE_ENV !== 'production') {
   allowedOrigins.add('http://localhost:5173');
   allowedOrigins.add('http://127.0.0.1:5173');
