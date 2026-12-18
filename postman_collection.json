@@ -1,0 +1,140 @@
+{
+  "info": {
+    "name": "Women Awareness Portal API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "resourceId",
+      "value": "REPLACE_WITH_RESOURCE_ID"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "Admin Login",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"admin@example.com\",\"password\":\"ChangeThisPassword123!\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) { pm.collectionVariables.set('token', pm.response.json().token); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get All Resources",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/resources"
+      }
+    },
+    {
+      "name": "Get One Resource",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/resources/{{resourceId}}"
+      }
+    },
+    {
+      "name": "Add Resource (Admin)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\":\"Sample awareness resource\",\"category\":\"Women's Rights\",\"description\":\"This is a sample description with more than twenty characters.\",\"contactNumber\":\"\",\"websiteLink\":\"https://example.gov.in\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/resources"
+      }
+    },
+    {
+      "name": "Update Resource (Admin)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\":\"Updated awareness resource\",\"category\":\"Women's Rights\",\"description\":\"This updated sample description has more than twenty characters.\",\"contactNumber\":\"\",\"websiteLink\":\"https://example.gov.in\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/resources/{{resourceId}}"
+      }
+    },
+    {
+      "name": "Delete Resource (Admin)",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/resources/{{resourceId}}"
+      }
+    }
+  ]
+}
