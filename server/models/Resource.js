@@ -1,45 +1,24 @@
 const mongoose = require('mongoose');
 const CATEGORIES = ["Women's Rights", 'Government Schemes', 'Helplines', 'Support Organizations'];
+
 const isValidContactNumber = value => {
-  if (!value) return false;
+  if (!value || typeof value !== 'string') return false;
 
-  const digits = value.replace(/\D/g, '').length;
+  const number = value.trim();
 
-  // Accept Indian short helpline numbers
+  // Official Indian emergency and support helplines
   const shortHelplines = ['181', '112', '1091', '1098', '1930'];
 
-  if (shortHelplines.includes(digits.toString()) && value.trim() === digits.toString()) {
+  if (shortHelplines.includes(number)) {
     return true;
   }
 
-  if (!/^\+?[0-9](?:[0-9\s().-]*[0-9])$/.test(value)) {
-    return false;
-  }
+  // Accept Indian mobile numbers with or without +91
+  const mobilePattern = /^(?:\+91[\s-]?)?[6-9]\d{9}$/;
 
-  if (digits < 7 || digits > 15) return false;
-
-  let openParenthesis = false;
-
-  for (const character of value) {
-    if (character === '(') {
-      if (openParenthesis) return false;
-      openParenthesis = true;
-    } else if (character === ')') {
-      if (!openParenthesis) return false;
-      openParenthesis = false;
-    }
-  }
-
-  return !openParenthesis;
+  return mobilePattern.test(number);
 };
-const isValidWebsiteLink = value => {
-  try {
-    const url = new URL(value);
-    return ['http:', 'https:'].includes(url.protocol) && Boolean(url.hostname);
-  } catch {
-    return false;
-  }
-};
+
 const schema = new mongoose.Schema({
   title: { type: String, required: true, trim: true, minlength: 3, maxlength: 150 },
   category: { type: String, required: true, enum: CATEGORIES },
