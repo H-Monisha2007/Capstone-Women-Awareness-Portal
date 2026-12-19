@@ -25,7 +25,7 @@ const schema = new mongoose.Schema({
   description: { type: String, required: true, trim: true, minlength: 20, maxlength: 5000 },
   contactNumber: { type: String, required: [true, 'Contact Number is required'], trim: true, maxlength: 40, validate: {
     validator: isValidContactNumber,
-    message: 'Contact Number must contain 7-15 digits and use only valid phone formatting'
+    message: 'Enter a valid 10-digit Indian mobile number (optionally with +91) or an official helpline number'
   }},
   websiteLink: { type: String, required: [true, 'Website Link is required'], trim: true, validate: {
     validator: isValidWebsiteLink,
