@@ -87,7 +87,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\"title\":\"Sample awareness resource\",\"category\":\"Women's Rights\",\"description\":\"This is a sample description with more than twenty characters.\",\"contactNumber\":\"\",\"websiteLink\":\"https://example.gov.in\"}",
+          "raw": "{\"title\":\"Sample awareness resource\",\"category\":\"Helplines\",\"description\":\"This sample shows a separate helpline number, optional email address, and HTTP(S) source website.\",\"helplineNumber\":\"181\",\"email\":\"support@example.org\",\"websiteLink\":\"https://www.ncw.gov.in/other-useful-helplines/\"}",
           "options": {
             "raw": {
               "language": "json"
@@ -113,7 +113,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\"title\":\"Updated awareness resource\",\"category\":\"Women's Rights\",\"description\":\"This updated sample description has more than twenty characters.\",\"contactNumber\":\"\",\"websiteLink\":\"https://example.gov.in\"}",
+          "raw": "{\"title\":\"Updated awareness resource\",\"category\":\"Women's Rights\",\"description\":\"This updated sample shows a mobile number and an optional email address.\",\"contactNumber\":\"+91 9876543210\",\"email\":\"contact@example.com\",\"websiteLink\":\"https://www.ncw.gov.in/other-useful-helplines/\"}",
           "options": {
             "raw": {
               "language": "json"

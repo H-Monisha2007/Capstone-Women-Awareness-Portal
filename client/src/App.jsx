@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { apiRequest } from './api';
+import { contactNumberHref, formatContactNumber, getResourceContactFields, getResourceFieldError } from './validation';
 
 const categories = ["Women's Rights", 'Government Schemes', 'Helplines', 'Support Organizations'];
 const categoryMeta = [
@@ -22,18 +23,6 @@ function Eyebrow({ children }) { return <div className="eyebrow"><span/> {childr
 function VerificationBadge({ verified }) {
   return <span className={`verification-badge ${verified ? 'verified' : 'needs-review'}`}>{verified ? 'Verified' : 'Needs Review'}</span>;
 }
-function isValidContactNumber(value) {
-  if (!/^\+?[0-9](?:[0-9\s().-]*[0-9])$/.test(value)) return false;
-  const digits=value.replace(/\D/g,'').length;
-  if(digits<7||digits>15)return false;
-  let openParenthesis=false;
-  for(const character of value){
-    if(character==='('){if(openParenthesis)return false;openParenthesis=true;}
-    else if(character===')'){if(!openParenthesis)return false;openParenthesis=false;}
-  }
-  return !openParenthesis;
-}
-
 function Home() {
   return <main>
     <section className="landing-hero"><div className="shell hero-grid">
@@ -60,9 +49,18 @@ function Home() {
 }
 
 function ResourceCard({ resource, index }) {
+  const contactFields=getResourceContactFields(resource);
   return <article className="resource-card"><div className="resource-card-top"><span className="resource-index">{String(index+1).padStart(2,'0')}</span><span className="pill">{resource.category}</span></div>
     <div className="resource-status"><VerificationBadge verified={resource.isVerified}/></div>
-    <h3>{resource.title}</h3><p>{resource.description}</p><Link to={`/resources/${resource._id}`} className="card-link">Open resource <span>↗</span></Link>
+    <h3>{resource.title}</h3><p>{resource.description}</p>
+    <div className="resource-contact-list">
+      {contactFields.contactNumber&&<a href={contactNumberHref(contactFields.contactNumber)}><span aria-hidden="true">☎</span>Contact: {formatContactNumber(contactFields.contactNumber)}</a>}
+      {contactFields.helplineNumber&&<a href={contactNumberHref(contactFields.helplineNumber)}><span aria-hidden="true">☎</span>Helpline: {contactFields.helplineNumber}</a>}
+      {resource.email&&<a href={`mailto:${resource.email}`}><span aria-hidden="true">✉</span>{resource.email}</a>}
+      {resource.websiteLink&&<a href={resource.websiteLink} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">↗</span>Official website</a>}
+      {!resource.websiteLink&&<span>Official website not available</span>}
+    </div>
+    <Link to={`/resources/${resource._id}`} className="card-link">Open resource <span>↗</span></Link>
   </article>;
 }
 function Resources() {
@@ -72,8 +70,8 @@ function Resources() {
   useEffect(()=>{ const p=new URLSearchParams(); if(search.trim())p.set('search',search.trim()); if(category)p.set('category',category);
     setLoading(true); apiRequest(`/resources?${p}`).then(d=>{setItems(d.resources);setError('');}).catch(e=>setError(e.message)).finally(()=>setLoading(false));
   },[search,category]);
-  return <main className="shell page-section"><div className="page-intro"><Eyebrow>RESOURCE LIBRARY / 01</Eyebrow><h1>Find the information<br/><em>you came for.</em></h1><p>Browse official information by topic or search for a resource by title.</p></div>
-    <div className="filter-panel"><label className="search-field"><span>⌕</span><input aria-label="Search by title" placeholder="Search by resource title…" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+  return <main className="shell page-section"><div className="page-intro"><Eyebrow>RESOURCE LIBRARY / 01</Eyebrow><h1>Find the information<br/><em>you came for.</em></h1><p>Browse official information by topic or search by title, description or contact details.</p></div>
+    <div className="filter-panel"><label className="search-field"><span>⌕</span><input aria-label="Search resources" placeholder="Search titles or contact details…" value={search} onChange={e=>setSearch(e.target.value)}/></label>
       <label className="select-field"><span>FILTER BY CATEGORY</span><select value={category} onChange={e=>setCategory(e.target.value)}><option value="">All categories</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
       <button className="reset-filter" onClick={()=>{setSearch('');setCategory('');}}>Reset ↺</button>
     </div>
@@ -96,12 +94,15 @@ function ResourceDetails({admin=false}) {
   if(loading)return <main className="shell page-section">Loading resource…</main>;
   if(error)return <main className="shell page-section"><Link to={resourcesPath} className="back-link">{admin?'← BACK TO RESOURCES':'← BACK TO RESOURCE LIBRARY'}</Link><p className="error-message" role="alert">{error}</p></main>;
   if(!resource)return <main className="shell page-section"><Link to={resourcesPath} className="back-link">{admin?'← BACK TO RESOURCES':'← BACK TO RESOURCE LIBRARY'}</Link><p className="error-message" role="alert">Resource not found.</p></main>;
+  const contactFields=getResourceContactFields(resource);
   const formatDate=value=>value?new Date(value).toLocaleDateString('en-IN',{day:'2-digit',month:'long',year:'numeric'}):'Not available';
   return <main className="shell page-section detail-page"><Link to={resourcesPath} className="back-link">{admin?'← BACK TO RESOURCES':'← BACK TO RESOURCE LIBRARY'}</Link><div className="detail-layout">
     <aside className="detail-aside"><Eyebrow>RESOURCE RECORD</Eyebrow><span className="detail-category">{resource.category}</span><div className="resource-status"><VerificationBadge verified={resource.isVerified}/></div><p>Use the official source below to confirm the latest information.</p></aside>
     <article className="detail-content"><h1>{resource.title}</h1><p className="detail-description">{resource.description}</p><div className="detail-fields">
-      <div><span>CONTACT NUMBER</span>{resource.contactNumber?<a href={`tel:${resource.contactNumber}`}>{resource.contactNumber}</a>:<strong>Not provided</strong>}</div>
-      <div><span>WEBSITE LINK</span>{resource.websiteLink?<a href={resource.websiteLink} target="_blank" rel="noopener noreferrer">{resource.websiteLink} ↗</a>:<strong>Not provided</strong>}</div>
+      {(contactFields.contactNumber||admin)&&<div><span>CONTACT NUMBER</span>{contactFields.contactNumber?<a href={contactNumberHref(contactFields.contactNumber)}><span aria-hidden="true">☎ </span>{formatContactNumber(contactFields.contactNumber)}</a>:<strong>Not provided</strong>}</div>}
+      {(contactFields.helplineNumber||admin)&&<div><span>HELPLINE NUMBER</span>{contactFields.helplineNumber?<a href={contactNumberHref(contactFields.helplineNumber)}><span aria-hidden="true">☎ </span>{contactFields.helplineNumber}</a>:<strong>Not provided</strong>}</div>}
+      {(resource.email||admin)&&<div><span>EMAIL ADDRESS</span>{resource.email?<a href={`mailto:${resource.email}`}><span aria-hidden="true">✉ </span>{resource.email}</a>:<strong>Not provided</strong>}</div>}
+      <div><span>WEBSITE LINK</span>{resource.websiteLink?<a href={resource.websiteLink} target="_blank" rel="noopener noreferrer">{resource.websiteLink} ↗</a>:<strong>Official website not available</strong>}</div>
       <div><span>DATE ADDED</span><strong>{formatDate(resource.dateAdded)}</strong></div>
       {resource.updatedAt&&<div><span>LAST UPDATED</span><strong>{formatDate(resource.updatedAt)}</strong></div>}
     </div>{admin&&<div className="detail-actions"><Link className="btn btn-dark" to={`/admin/resources/${resource._id}/edit`}>Edit resource ↗</Link></div>}</article></div></main>;
@@ -132,44 +133,48 @@ function Login({onLogin}) {
     </form></main>;
 }
 function ResourceForm({initial,onSave,onCancel}) {
+  const initialContactFields=getResourceContactFields(initial||{});
   const [form,setForm]=useState(initial?{
     title:initial.title||'',category:initial.category||categories[0],description:initial.description||'',
-    contactNumber:initial.contactNumber||'',websiteLink:initial.websiteLink||''
-  }: {title:'',category:categories[0],description:'',contactNumber:'',websiteLink:''});
-  const [error,setError]=useState('');
-  function change(e){setForm({...form,[e.target.name]:e.target.value});setError('');}
-  async function submit(e){e.preventDefault();setError('');
-    const data={title:form.title.trim(),category:form.category,description:form.description.trim(),contactNumber:form.contactNumber.trim(),websiteLink:form.websiteLink.trim()};
-    if(!data.title||!data.category||!data.description||!data.contactNumber||!data.websiteLink)return setError('All resource fields are required.');
-    if(data.title.length<3||data.title.length>150)return setError('Title must contain 3 to 150 characters.');
-    if(!categories.includes(data.category))return setError('Select one of the available resource categories.');
-    if(data.description.length<20)return setError('Description must contain at least 20 characters.');
-    if(data.description.length>5000)return setError('Description cannot exceed 5000 characters.');
-    if(!isValidContactNumber(data.contactNumber))return setError('Enter a valid contact number containing 7 to 15 digits.');
-    try {
-      const url=new URL(data.websiteLink);
-      if(!['http:','https:'].includes(url.protocol)||!url.hostname)throw new Error();
-    } catch { return setError('Website Link must be a valid URL beginning with https:// or http://.'); }
-    try{await onSave(data);}catch(err){setError(err.message);}
+    contactNumber:initialContactFields.contactNumber,helplineNumber:initialContactFields.helplineNumber,email:initial.email||'',websiteLink:initial.websiteLink||''
+  }: {title:'',category:categories[0],description:'',contactNumber:'',helplineNumber:'',email:'',websiteLink:''});
+  const [error,setError]=useState(''),[fieldErrors,setFieldErrors]=useState({}),[saving,setSaving]=useState(false);
+  const saveInFlight=useRef(false);
+  function change(e){
+    const {name,value}=e.target;
+    setForm(current=>({...current,[name]:value}));
+    setFieldErrors(current=>({...current,[name]:getResourceFieldError(name,value,categories)}));
+    setError('');
+  }
+  async function submit(e){e.preventDefault();if(saveInFlight.current)return;setError('');
+    const data={title:form.title.trim(),category:form.category,description:form.description.trim(),contactNumber:form.contactNumber.trim(),helplineNumber:form.helplineNumber.trim(),email:form.email.trim().toLowerCase(),websiteLink:form.websiteLink.trim()};
+    const errors=Object.fromEntries(Object.keys(data).map(field=>[field,getResourceFieldError(field,data[field],categories)]).filter(([,message])=>message));
+    setFieldErrors(errors);
+    if(Object.keys(errors).length){setError('Please correct the highlighted fields before saving.');return;}
+    saveInFlight.current=true;setSaving(true);
+    try{await onSave(data);}catch(err){setError(err.message);}finally{saveInFlight.current=false;setSaving(false);}
   }
   return <form className="editor-form" noValidate onSubmit={submit}>
-    <div className="form-grid"><label>Title <span>Plain text, 3-150 characters.</span><input name="title" required minLength="3" maxLength="150" value={form.title} onChange={change} placeholder="Enter resource title"/></label>
-      <label>Category <span>Select one available category.</span><select name="category" required value={form.category} onChange={change}>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
-      <label className="wide-field">Description <span>Plain text, minimum 20 characters and maximum 5000 characters.</span><textarea name="description" required minLength="20" maxLength="5000" rows="6" value={form.description} onChange={change} placeholder="Provide a clear, verified description…"/><small>{form.description.length} / 5000 characters</small></label>
-      <label>Contact Number <span>Valid phone number with country code where applicable.</span><input name="contactNumber" type="tel" required maxLength="40" value={form.contactNumber} onChange={change} placeholder="+91 98765 43210"/></label>
-      <label>Website Link <span>Valid URL beginning with https:// or http://.</span><input name="websiteLink" type="url" required value={form.websiteLink} onChange={change} placeholder="https://official-website.gov.in"/></label>
+    <div className="form-grid"><label>Title <span>Required. Plain text, 3–150 characters.</span><input name="title" required minLength="3" maxLength="150" value={form.title} onChange={change} aria-invalid={Boolean(fieldErrors.title)} placeholder="Enter resource title"/>{fieldErrors.title&&<small className="field-error" role="alert">{fieldErrors.title}</small>}</label>
+      <label>Category <span>Required. Select one available category.</span><select name="category" required value={form.category} onChange={change} aria-invalid={Boolean(fieldErrors.category)}>{categories.map(c=><option key={c}>{c}</option>)}</select>{fieldErrors.category&&<small className="field-error" role="alert">{fieldErrors.category}</small>}</label>
+      <label className="wide-field">Description <span>Required. Plain text, 20–5000 characters.</span><textarea name="description" required minLength="20" maxLength="5000" rows="6" value={form.description} onChange={change} aria-invalid={Boolean(fieldErrors.description)} placeholder="Provide a clear, source-backed description…"/><small>{form.description.length} / 5000 characters</small>{fieldErrors.description&&<small className="field-error" role="alert">{fieldErrors.description}</small>}</label>
+      <label>Contact Number <span>Optional: Enter a 10-digit Indian mobile number, with or without the +91 country code. Leave blank if unavailable.</span><input name="contactNumber" type="tel" maxLength="14" value={form.contactNumber} onChange={change} aria-invalid={Boolean(fieldErrors.contactNumber)} placeholder="9876543210 or +91 9876543210"/>{fieldErrors.contactNumber&&<small className="field-error" role="alert">{fieldErrors.contactNumber}</small>}</label>
+      <label>Helpline Number <span>Optional: Enter an official helpline number containing 2–8 digits. Leave blank if unavailable.</span><input name="helplineNumber" type="text" inputMode="numeric" maxLength="8" value={form.helplineNumber} onChange={change} aria-invalid={Boolean(fieldErrors.helplineNumber)} placeholder="181"/>{fieldErrors.helplineNumber&&<small className="field-error" role="alert">{fieldErrors.helplineNumber}</small>}</label>
+      <label>Email Address <span>Optional. Saved in lowercase.</span><input name="email" type="email" maxLength="254" value={form.email} onChange={change} aria-invalid={Boolean(fieldErrors.email)} placeholder="support@example.org"/>{fieldErrors.email&&<small className="field-error" role="alert">{fieldErrors.email}</small>}</label>
+      <label>Website Link <span>Optional when no official website is available. HTTP(S) only, max 2048 characters.</span><input name="websiteLink" type="url" maxLength="2048" value={form.websiteLink} onChange={change} aria-invalid={Boolean(fieldErrors.websiteLink)} placeholder="https://official-website.gov.in"/>{fieldErrors.websiteLink&&<small className="field-error" role="alert">{fieldErrors.websiteLink}</small>}</label>
     </div>
     <div className="date-note"><span>DATE ADDED</span><strong>Set automatically when saved</strong><small>This field is generated by the server and cannot be edited.</small></div>
-    {error&&<p className="error-message" role="alert">{error}</p>}<div className="editor-actions"><button className="btn btn-dark">Save resource ↗</button><button type="button" className="btn btn-light" onClick={onCancel}>Cancel</button></div>
+    {error&&<p className="error-message" role="alert">{error}</p>}<div className="editor-actions"><button className="btn btn-dark" disabled={saving}>{saving?'Saving…':'Save resource ↗'}</button><button type="button" className="btn btn-light" onClick={onCancel} disabled={saving}>Cancel</button></div>
   </form>;
 }
 function Dashboard() {
-  const [items,setItems]=useState([]),[error,setError]=useState('');
-  useEffect(()=>{apiRequest('/resources').then(d=>setItems(d.resources)).catch(e=>setError(e.message));},[]);
+  const [items,setItems]=useState([]),[error,setError]=useState(''),[loading,setLoading]=useState(true);
+  useEffect(()=>{apiRequest('/resources').then(d=>setItems(d.resources)).catch(e=>setError(e.message)).finally(()=>setLoading(false));},[]);
   const needsReview=items.filter(item=>!item.isVerified).length;
   return <main className="shell page-section"><div className="dashboard-top"><div><Eyebrow>ADMIN WORKSPACE / OVERVIEW</Eyebrow><h1>Resource<br/><em>management.</em></h1><p>Review and maintain the information available in the public directory.</p></div><Link className="btn btn-dark" to="/admin/resources">Open all resources ↗</Link></div>
-    <div className="dashboard-metrics"><div><span>TOTAL RESOURCES</span><strong>{items.length.toString().padStart(2,'0')}</strong></div><div><span>NEEDS REVIEW</span><strong>{needsReview.toString().padStart(2,'0')}</strong></div><div><span>RESOURCE CATEGORIES</span><strong>04</strong></div></div>
+    <div className="dashboard-metrics"><div><span>TOTAL RESOURCES</span><strong>{loading?'…':items.length.toString().padStart(2,'0')}</strong></div><div><span>NEEDS REVIEW</span><strong>{loading?'…':needsReview.toString().padStart(2,'0')}</strong></div><div><span>RESOURCE CATEGORIES</span><strong>04</strong></div></div>
     {error&&<p className="error-message">{error}</p>}
+    {!loading&&<div className="category-counts" aria-label="Resource counts by category">{categories.map(category=><div key={category}><span>{category}</span><strong>{items.filter(item=>item.category===category).length}</strong></div>)}</div>}
     <div className="table-heading"><h2>Resource workspace</h2><span>MANAGE / VERIFY RECORDS</span></div>
     <div className="solution-panel admin-dashboard-panel"><div><Eyebrow>ADMIN TOOLS</Eyebrow><h2>Keep the directory<br/><em>accurate and current.</em></h2><p>Review newly added entries, check their source information and set their verification status.</p></div>
       <div className="solution-points"><div><strong>01</strong><span><b>Manage resources</b>Add, edit or remove a directory entry.</span></div><div><strong>02</strong><span><b>Verify information</b>Mark reviewed resources as verified or return them for review.</span></div><Link className="btn btn-dark" to="/admin/resources">Go to all resources ↗</Link></div>
@@ -177,11 +182,13 @@ function Dashboard() {
   </main>;
 }
 function ResourceManagement() {
-  const [items,setItems]=useState([]),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const location=useLocation();
+  const [items,setItems]=useState([]),[error,setError]=useState(''),[notice,setNotice]=useState(()=>location.state?.notice||''),[loading,setLoading]=useState(true);
+  const [searchText,setSearchText]=useState(''),[categoryFilter,setCategoryFilter]=useState('');
   const [pendingVerification,setPendingVerification]=useState(null),[confirmationChecked,setConfirmationChecked]=useState(false);
   const [verificationBusy,setVerificationBusy]=useState(false),[verificationError,setVerificationError]=useState('');
   const verificationInFlight=useRef(false);
-  async function load(){try{const d=await apiRequest('/resources');setItems(d.resources);setError('');}catch(e){setError(e.message);}}
+  async function load(){setLoading(true);try{const d=await apiRequest('/resources');setItems(d.resources);setError('');}catch(e){setError(e.message);}finally{setLoading(false);}}
   useEffect(()=>{load();},[]);
   async function remove(id){if(!window.confirm('Delete this resource permanently?'))return;try{await apiRequest(`/resources/${id}`,{method:'DELETE'});setNotice('Resource deleted.');await load();}catch(e){setError(e.message);}}
   function reviewVerification(resource){
@@ -202,13 +209,28 @@ function ResourceManagement() {
     } catch(e){setVerificationError(e.message);}
     finally{verificationInFlight.current=false;setVerificationBusy(false);}
   }
+  const searchNeedle=searchText.trim().toLowerCase();
+  const visibleItems=items.filter(item=>(!categoryFilter||item.category===categoryFilter)
+    &&(!searchNeedle||[item.title,item.description,item.contactNumber,item.helplineNumber,item.email,item.websiteLink].some(value=>String(value||'').toLowerCase().includes(searchNeedle))));
+  const pendingContactFields=pendingVerification?getResourceContactFields(pendingVerification):null;
   return <main className="shell page-section"><Link className="back-link" to="/admin">← BACK TO DASHBOARD</Link>
     <div className="dashboard-top"><div><Eyebrow>RESOURCE MANAGEMENT / DIRECTORY</Eyebrow><h1>All<br/><em>resources.</em></h1><p>Review, verify and maintain public directory entries.</p></div><Link className="btn btn-dark" to="/admin/resources/new">＋ Add new resource</Link></div>
     {error&&<p className="error-message" role="alert">{error}</p>}{notice&&<p className="success-message" role="status">{notice}</p>}
     <div className="table-heading"><h2>All resources</h2><span>EDIT / DELETE RECORDS</span></div>
-    <div className="table-scroll"><table><thead><tr><th>Title</th><th>Category</th><th>Verification Status</th><th>Date Added</th><th>Actions</th></tr></thead><tbody>
-      {items.map(r=><tr key={r._id}><td className="table-title"><Link className="table-title-link" to={`/admin/resources/${r._id}`}>{r.title}</Link></td><td><span className="table-category">{r.category}</span></td><td><VerificationBadge verified={r.isVerified}/></td><td>{new Date(r.dateAdded).toLocaleDateString('en-IN')}</td><td className="table-actions"><Link to={`/admin/resources/${r._id}/edit`}>Edit</Link><button onClick={()=>reviewVerification(r)}>{r.isVerified?'Mark as Needs Review':'Mark as Verified'}</button><button className="delete-action" onClick={()=>remove(r._id)}>Delete</button></td></tr>)}
-    </tbody></table>{!items.length&&<div className="empty-state">No resources have been added yet.</div>}</div>
+    <div className="filter-panel admin-resource-filters">
+      <label className="search-field"><span>⌕</span><input aria-label="Search admin resources" placeholder="Search title or contact details…" value={searchText} onChange={event=>setSearchText(event.target.value)}/></label>
+      <label className="select-field"><span>FILTER BY CATEGORY</span><select aria-label="Filter admin resources by category" value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}><option value="">All categories</option>{categories.map(category=><option key={category} value={category}>{category}</option>)}</select></label>
+      <button className="reset-filter" type="button" onClick={()=>{setSearchText('');setCategoryFilter('');}}>Reset ↺</button>
+    </div>
+    <div className="table-scroll"><table><thead><tr><th>Title</th><th>Category</th><th>Contact Information</th><th>Verification Status</th><th>Date Added</th><th>Actions</th></tr></thead><tbody>
+      {visibleItems.map(r=>{const contactFields=getResourceContactFields(r);return <tr key={r._id}><td className="table-title"><Link className="table-title-link" to={`/admin/resources/${r._id}`}>{r.title}</Link></td><td><span className="table-category">{r.category}</span></td><td className="admin-contact-info">
+        {contactFields.contactNumber&&<a href={contactNumberHref(contactFields.contactNumber)}>Contact: {formatContactNumber(contactFields.contactNumber)}</a>}
+        {contactFields.helplineNumber&&<a href={contactNumberHref(contactFields.helplineNumber)}>Helpline: {contactFields.helplineNumber}</a>}
+        {r.email&&<a href={`mailto:${r.email}`}>{r.email}</a>}
+        {r.websiteLink&&<a href={r.websiteLink} target="_blank" rel="noopener noreferrer">{r.websiteLink} ↗</a>}
+        {!r.websiteLink&&<span>Official website not available</span>}
+      </td><td><VerificationBadge verified={r.isVerified}/></td><td>{r.dateAdded?new Date(r.dateAdded).toLocaleDateString('en-IN'):'—'}</td><td className="table-actions"><Link to={`/admin/resources/${r._id}/edit`}>Edit</Link><button onClick={()=>reviewVerification(r)}>{r.isVerified?'Mark as Needs Review':'Mark as Verified'}</button><button className="delete-action" onClick={()=>remove(r._id)}>Delete</button></td></tr>;})}
+    </tbody></table>{loading?<div className="empty-state">Loading resources…</div>:!visibleItems.length&&!error&&<div className="empty-state">{items.length?'No resources match your search and category.':'No resources have been added yet.'}</div>}</div>
     {pendingVerification&&<div className="verification-modal-backdrop"><section className="verification-modal" role="dialog" aria-modal="true" aria-labelledby="verification-dialog-title">
       <Eyebrow>RESOURCE VERIFICATION / REVIEW</Eyebrow>
       <h2 id="verification-dialog-title">{pendingVerification.isVerified?'Return resource to review?':'Review before verifying'}</h2>
@@ -217,8 +239,10 @@ function ResourceManagement() {
         <div><span>TITLE</span><strong>{pendingVerification.title}</strong></div>
         <div><span>CATEGORY</span><strong>{pendingVerification.category}</strong></div>
         <div className="review-description"><span>DESCRIPTION</span><p>{pendingVerification.description}</p></div>
-        <div><span>CONTACT NUMBER</span>{pendingVerification.contactNumber?<a href={`tel:${pendingVerification.contactNumber}`}>{pendingVerification.contactNumber}</a>:<strong>Not provided</strong>}</div>
-        <div><span>WEBSITE LINK</span>{pendingVerification.websiteLink?<a href={pendingVerification.websiteLink} target="_blank" rel="noopener noreferrer">{pendingVerification.websiteLink} ↗</a>:<strong>Not provided</strong>}</div>
+        <div><span>CONTACT NUMBER</span>{pendingContactFields.contactNumber?<a href={contactNumberHref(pendingContactFields.contactNumber)}>{formatContactNumber(pendingContactFields.contactNumber)}</a>:<strong>Not provided</strong>}</div>
+        <div><span>HELPLINE NUMBER</span>{pendingContactFields.helplineNumber?<a href={contactNumberHref(pendingContactFields.helplineNumber)}>{pendingContactFields.helplineNumber}</a>:<strong>Not provided</strong>}</div>
+        <div><span>EMAIL ADDRESS</span>{pendingVerification.email?<a href={`mailto:${pendingVerification.email}`}>{pendingVerification.email}</a>:<strong>Not provided</strong>}</div>
+        <div><span>WEBSITE LINK</span>{pendingVerification.websiteLink?<a href={pendingVerification.websiteLink} target="_blank" rel="noopener noreferrer">{pendingVerification.websiteLink} ↗</a>:<strong>Official website not available</strong>}</div>
       </div>
       <label className="verification-consent"><input type="checkbox" checked={confirmationChecked} disabled={verificationBusy} onChange={event=>setConfirmationChecked(event.target.checked)}/><span>{pendingVerification.isVerified?'I confirm this resource should return to Needs Review.':'I have reviewed the resource information and checked the available official source.'}</span></label>
       {verificationError&&<p className="error-message" role="alert">{verificationError}</p>}
@@ -236,9 +260,10 @@ function ResourceEditor() {
     return ()=>{active=false;};
   },[id]);
   async function save(form){
-    if(id)await apiRequest(`/resources/${id}`,{method:'PUT',body:JSON.stringify(form)});
-    else await apiRequest('/resources',{method:'POST',body:JSON.stringify(form)});
-    navigate('/admin/resources',{replace:true});
+    const result=id
+      ?await apiRequest(`/resources/${id}`,{method:'PUT',body:JSON.stringify(form)})
+      :await apiRequest('/resources',{method:'POST',body:JSON.stringify(form)});
+    navigate('/admin/resources',{replace:true,state:{notice:result.message}});
   }
   if(loading)return <main className="shell page-section">Loading resource…</main>;
   if(error)return <main className="shell page-section"><Link className="back-link" to="/admin/resources">← BACK TO RESOURCES</Link><p className="error-message" role="alert">{error}</p></main>;
