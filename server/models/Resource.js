@@ -1,10 +1,25 @@
 const mongoose = require('mongoose');
 const CATEGORIES = ["Women's Rights", 'Government Schemes', 'Helplines', 'Support Organizations'];
 const isValidContactNumber = value => {
-  if (!/^\+?[0-9](?:[0-9\s().-]*[0-9])$/.test(value)) return false;
+  if (!value) return false;
+
   const digits = value.replace(/\D/g, '').length;
+
+  // Accept Indian short helpline numbers
+  const shortHelplines = ['181', '112', '1091', '1098', '1930'];
+
+  if (shortHelplines.includes(digits.toString()) && value.trim() === digits.toString()) {
+    return true;
+  }
+
+  if (!/^\+?[0-9](?:[0-9\s().-]*[0-9])$/.test(value)) {
+    return false;
+  }
+
   if (digits < 7 || digits > 15) return false;
+
   let openParenthesis = false;
+
   for (const character of value) {
     if (character === '(') {
       if (openParenthesis) return false;
@@ -14,6 +29,7 @@ const isValidContactNumber = value => {
       openParenthesis = false;
     }
   }
+
   return !openParenthesis;
 };
 const isValidWebsiteLink = value => {
