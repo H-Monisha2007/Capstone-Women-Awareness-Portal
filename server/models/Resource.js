@@ -10,9 +10,8 @@ const CATEGORIES = [
 
 const isValidContactNumber = value => {
   if (typeof value !== 'string') return false;
-  return /^(?:\+91[\s-]?)?[6-9]\d{9}$/.test(value.trim());
+  return /^(?:\+91 ?)?[6-9]\d{9}$/.test(value.trim());
 };
-
 const isValidHelplineNumber = value => {
   if (typeof value !== 'string') return false;
   return /^\d{2,8}$/.test(value.trim());
@@ -82,14 +81,26 @@ const schema = new mongoose.Schema({
   },
 
   contactNumber: {
-    type: String,
-    trim: true,
-    maxlength: 20,
-    validate: {
-      validator: value => value === undefined || value === '' || isValidContactNumber(value),
-      message: 'Enter a valid 10-digit Indian mobile number, optionally with +91.'
+  type: String,
+  trim: true,
+  maxlength: 20,
+  set: value => {
+    if (typeof value !== 'string') return value;
+
+    const cleaned = value.trim();
+
+    if (/^\+91 ?[6-9]\d{9}$/.test(cleaned)) {
+      return `+91 ${cleaned.replace(/^\+91 ?/, '')}`;
     }
+
+    return cleaned;
   },
+  validate: {
+    validator: value =>
+      value === undefined || value === '' || isValidContactNumber(value),
+    message: 'Enter a valid 10-digit Indian mobile number, optionally with +91.'
+  }
+},
 
   helplineNumber: {
     type: String,
