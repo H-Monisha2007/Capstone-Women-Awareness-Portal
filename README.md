@@ -158,3 +158,4 @@ The seed script preserves existing database records and inserts only missing ent
 
 This project includes manually administered verification status; it does not automatically verify third-party websites or detect fraud. Seeded records remain unverified until reviewed by an administrator.
 "# women-awareness-portal-1-" 
+"# Capstone-Women-Awareness-Portal" 
